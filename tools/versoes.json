@@ -1,5 +1,5 @@
 {
-    "geradoEm":  "2026-12-16T10:10:52",
+    "geradoEm":  "2026-12-16T10:51:30",
     "ferramentas":  {
                         "conciliacao-fgts.html":  {
                                                       "versao":  "2.7.0",
@@ -34,8 +34,8 @@
                                                              "bytes":  45014
                                                          },
                         "fornecedores-2301-pagos-sem-nf.html":  {
-                                                                    "versao":  "1.0.2",
-                                                                    "bytes":  157689
+                                                                    "versao":  "1.0.3",
+                                                                    "bytes":  159105
                                                                 }
                     }
 }

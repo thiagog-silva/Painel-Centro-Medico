@@ -1,5 +1,7 @@
 <!doctype html>
-<!-- VERSAO: 1.0.2 (paleta Hospital Sao Nicolau) - Fornecedores 2301 / Pagos sem NF (padrao Painel de Automacao).
+<!-- VERSAO: 1.0.3 (paleta Hospital Sao Nicolau) - Fornecedores 2301 / Pagos sem NF (padrao Painel de Automacao).
+     1.0.3 (2026-12-16): tabela 2 com botoes So repasse / Padrao / Marcar todos / Desmarcar todos; por padrao vem marcado so repasse e fornecedor com saldo inicial 01/01 (o resto aparece com a etiqueta 'sem saldo inicial'). Calculo igual.
+     1.0.2:
      1.0.2 (2026-12-16): nome com acento corrompido no razao ('¿' vindo dos lotes importados) casa com o fornecedor certo (curinga); complemento do TXT so em ASCII; cadastro padrao Magazine Eletro Frio 10201 -> 1866. Calculo igual.
      1.0.1:
      1.0.1 (2026-12-03): so apresentacao/dados, sem mexer em calculo: tema claro/escuro passa a obedecer o botao de tema do hub (blocos :root:not([data-theme="light"]) e :root[data-theme="dark"]); variaveis --tag-debito-*/--tag-credito-* declaradas; codigo "1204 " do plano embutido sem espaco no fim.
@@ -413,7 +415,9 @@ function calcular(NF, RZ, mes, cadastro, cfg, nfMarcadas){
 
 /* #SEC:ESTADO */
 let NF=null, RZ=null, PLANO=PLANO_DEFAULT, CRS=CR_DEFAULT, CADASTRO=[], RES=null;
-let NF_MARC=null, AJ_DESMARC=new Set();
+let NF_MARC=null, AJ_ON=new Set(), AJ_OFF=new Set();
+// Padrao: marca repasse e quem tem saldo inicial 01/01; fornecedor sem saldo inicial fica desmarcado (o pagamento de jan sobre NF de dez apareceria como pago sem NF).
+function ajMarcado(f){ if (AJ_ON.has(f.chave)) return true; if (AJ_OFF.has(f.chave)) return false; return f.repasse || Math.abs(f.si||0)>=0.01; }
 function cfgAtual(){ const g=id=>document.getElementById(id).value.trim();
   return { conta2301:g('cfgConta2301')||'2301', contaRep:g('cfgContaRep')||'4303', ccRep:g('cfgCCRep')||'286', ccPad:g('cfgCCPad')||'44',
            histNF:g('cfgHistNF')||'3', histAj:g('cfgHistAj')||'97', tol:toNum(g('cfgTol')), siControle:toNum(g('cfgSIControle')) }; }
@@ -527,7 +531,7 @@ function processar(){
   if (!NF_MARC){ NF_MARC=new Set(); const r0=calcular(NF,RZ,mes,CADASTRO,cfg,null); r0.nfPend.forEach(n=>NF_MARC.add(String(n.seq))); }
   RES=calcular(NF,RZ,mes,CADASTRO,cfg,NF_MARC); setPills('resultado');
   const nfOK=RES.nfPend.filter(n=>NF_MARC.has(String(n.seq)) && !validaConta(n.conta, ccFinal(n.conta,n.cc,cfg)));
-  const ajOK=RES.ajustes.filter(f=>!AJ_DESMARC.has(f.chave) && !validaConta(f.conta, ccFinal(f.conta,f.cc,cfg)));
+  const ajOK=RES.ajustes.filter(f=>ajMarcado(f) && !validaConta(f.conta, ccFinal(f.conta,f.cc,cfg)));
   const nfSem=RES.nfPend.filter(n=>validaConta(n.conta, ccFinal(n.conta,n.cc,cfg)));
   const ajSem=RES.ajustes.filter(f=>validaConta(f.conta, ccFinal(f.conta,f.cc,cfg)));
   const semNF=RES.forn.filter(f=>f.alvo>0);
@@ -555,9 +559,10 @@ function processar(){
   h+='<div class="sec-title">2. Ajuste de pago sem NF por fornecedor (posição até '+dstr(RES.fim)+')</div>';
   h+='<p class="hint" style="margin:0">Posição = saldo inicial + NFs na 2301 + NFs marcadas acima &minus; pagamentos. Se negativa, o fornecedor foi pago sem NF: o valor vai para a conta dele. "Já ajustado" é o que lançamentos anteriores desta ferramenta já levaram; o lote leva só a diferença.</p>';
   if (!RES.ajustes.length) h+='<div class="issue ok">&#10003; Nenhum ajuste a fazer neste mês.</div>';
-  else { h+='<div class="table-wrap"><table><thead><tr><th></th><th>Fornecedor</th><th class="num">Saldo inicial</th><th class="num">NFs</th><th class="num">Pagamentos</th><th class="num">Posição</th><th class="num">Já ajustado</th><th class="num">Lançar</th><th>Conta</th><th>CC</th><th>Status</th></tr></thead><tbody>';
-    RES.ajustes.sort((a,b)=>a.delta-b.delta).forEach(f=>{ const cc=ccFinal(f.conta,f.cc,cfg); const v=validaConta(f.conta,cc); const on=!AJ_DESMARC.has(f.chave);
-      h+='<tr class="'+(on&&!v?'':'off')+'"><td><input type="checkbox" '+(on?'checked':'')+(v?' disabled':'')+' onchange="togAJ(\''+esc(f.chave)+'\',this.checked)"></td><td>'+esc(f.nome)+(f.repasse?' <span class="tag info">repasse</span>':'')+'</td>'+
+  else { h+='<div class="toolbar"><button class="btn-ghost" onclick="marcarAJ(\'repasse\')">S&oacute; repasse</button><button class="btn-ghost" onclick="marcarAJ(\'padrao\')">Padr&atilde;o (repasse + com saldo inicial)</button><button class="btn-ghost" onclick="marcarAJ(\'todos\')">Marcar todos</button><button class="btn-ghost" onclick="marcarAJ(\'nenhum\')">Desmarcar todos</button><span class="hint">Fornecedor sem saldo inicial 01/01 vem desmarcado.</span></div>';
+    h+='<div class="table-wrap"><table><thead><tr><th></th><th>Fornecedor</th><th class="num">Saldo inicial</th><th class="num">NFs</th><th class="num">Pagamentos</th><th class="num">Posição</th><th class="num">Já ajustado</th><th class="num">Lançar</th><th>Conta</th><th>CC</th><th>Status</th></tr></thead><tbody>';
+    RES.ajustes.sort((a,b)=>a.delta-b.delta).forEach(f=>{ const cc=ccFinal(f.conta,f.cc,cfg); const v=validaConta(f.conta,cc); const on=ajMarcado(f);
+      h+='<tr class="'+(on&&!v?'':'off')+'"><td><input type="checkbox" '+(on?'checked':'')+(v?' disabled':'')+' onchange="togAJ(\''+esc(f.chave)+'\',this.checked)"></td><td>'+esc(f.nome)+(f.repasse?' <span class="tag info">repasse</span>':(Math.abs(f.si||0)<0.01?' <span class="tag warn">sem saldo inicial</span>':''))+'</td>'+
         '<td class="num">'+fmt(f.si)+'</td><td class="num">'+fmt(f.nf+f.nfNova)+'</td><td class="num">'+fmt(f.pg)+'</td><td class="num">'+fmt(f.posicao)+'</td><td class="num">'+fmt(f.aj)+'</td>'+
         '<td class="num"><b>'+fmt(f.delta)+'</b><br><span class="hint">'+(f.delta>0?'D conta / C '+esc(cfg.conta2301):'D '+esc(cfg.conta2301)+' / C conta')+'</span></td>'+
         '<td><input type="text" value="'+esc(f.conta)+'" onchange="setConta(\''+esc(f.nome).replace(/'/g,"\\'")+'\',this.value)"></td><td><input type="text" value="'+esc(f.cc)+'" placeholder="'+esc(cc)+'" onchange="setCC(\''+esc(f.nome).replace(/'/g,"\\'")+'\',this.value)"></td>'+
@@ -574,7 +579,9 @@ function processar(){
 function tile(cls,l,n,v){ return '<div class="summary-tile '+cls+'"><div class="n">'+n+'</div><div class="s">'+fmt(v)+'</div><div class="l">'+l+'</div></div>'; }
 function togNF(seq,on){ if(on) NF_MARC.add(String(seq)); else NF_MARC.delete(String(seq)); processar(); }
 function marcarNF(on){ RES.nfPend.forEach(n=>{ if(on) NF_MARC.add(String(n.seq)); else NF_MARC.delete(String(n.seq)); }); processar(); }
-function togAJ(k,on){ if(on) AJ_DESMARC.delete(k); else AJ_DESMARC.add(k); processar(); }
+function togAJ(k,on){ if(on){ AJ_OFF.delete(k); AJ_ON.add(k); } else { AJ_ON.delete(k); AJ_OFF.add(k); } processar(); }
+function marcarAJ(modo){ RES.ajustes.forEach(f=>{ const on = modo==='todos' ? true : modo==='nenhum' ? false : modo==='repasse' ? f.repasse : (f.repasse || Math.abs(f.si||0)>=0.01);
+  AJ_ON.delete(f.chave); AJ_OFF.delete(f.chave); if (modo!=='padrao') (on?AJ_ON:AJ_OFF).add(f.chave); }); processar(); }
 /* #FIM:RESULTADO */
 
 /* #SEC:TXT */
@@ -587,7 +594,7 @@ function montarLancamentos(){
     const emis=n.emissao? ' - NF nao integrada, emissao '+dstr(n.emissao).slice(0,6)+String(n.emissao.getFullYear()).slice(2) : ' - NF nao integrada';
     const comp=(limpa(n.nf)+' '+limpa(n.emit).slice(0,40).trim()+' ('+n.seq+')'+emis).slice(0,100);
     L.push({data:n.entrada, deb:n.conta, cred:cfg.conta2301, valor:n.valor, hist:cfg.histNF, comp, cc}); });
-  RES.ajustes.filter(f=>!AJ_DESMARC.has(f.chave)).forEach(f=>{ const cc=ccFinal(f.conta,f.cc,cfg); if (validaConta(f.conta,cc)) return;
+  RES.ajustes.filter(f=>ajMarcado(f)).forEach(f=>{ const cc=ccFinal(f.conta,f.cc,cfg); if (validaConta(f.conta,cc)) return;
     const nome=limpa(f.nome).slice(0,55); const mm=nomeMes(+document.getElementById('cfgMes').value);
     if (f.delta>0) L.push({data:RES.fim, deb:f.conta, cred:cfg.conta2301, valor:f.delta, hist:cfg.histAj, comp:('Pagto sem NF ate '+mm+' - '+nome).slice(0,100), cc});
     else L.push({data:RES.fim, deb:cfg.conta2301, cred:f.conta, valor:-f.delta, hist:cfg.histAj, comp:('NF recebida - regulariza pagto sem NF - '+nome).slice(0,100), cc}); });
