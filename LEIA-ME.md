@@ -29,6 +29,7 @@ Ferramentas já instaladas:
 - **Balancete de Verificação** (`tools/balancete-verificacao.html`, categoria *Relatórios Contábeis*) — converte o CSV do balancete do sistema em relatório formatado no padrão do Balancete CM, com conferências automáticas, impressão em PDF e exportação para Excel.
 - **Conciliação de FGTS** (`tools/conciliacao-fgts.html`, categoria *Folha de Pagamento*) — lê as guias do FGTS (GFD) e monta a conciliação nos blocos GUIA FGTS, PROVISAO FGTS RESCISORIO e PAGTO, no formato da planilha manual, com exportação para Excel. Usa SheetJS e pdf.js via internet (cdnjs).
 - **Conciliação de IRRF s/ salário** (`tools/conciliacao-irrf.html`, categoria *Folha de Pagamento*) — concilia o razão da conta 2405 com as guias DARF 0561 e as provisões, gerando as linhas para copiar e colar no formato da planilha manual. Usa SheetJS e pdf.js via internet (cdnjs).
+- **Fornecedores 2301 / Pagos sem NF** (`tools/fornecedores-2301-pagos-sem-nf.html`, categoria *Conciliação*) — cruza o Relatório de NF do ano com o razão da conta 2301 e gera o lote das NFs não integradas e do ajuste de pagos sem NF por fornecedor (TXT para importar no Tasy). Guarda neste navegador o cadastro de fornecedores.
 
 As próximas serão adicionadas depois, como descrito abaixo.
 

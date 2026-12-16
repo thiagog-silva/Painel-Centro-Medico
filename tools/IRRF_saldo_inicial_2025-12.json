@@ -1,0 +1,21 @@
+{
+ "versao": 2,
+ "tipo": "IRRF_saldo_aberto",
+ "ate": "11/2025",
+ "dataCorte": 1767830400000,
+ "comps": [
+  "11/2025"
+ ],
+ "abertos": [
+  {
+   "kind": "ini",
+   "comp": "Saldo inicial",
+   "data": 1767139200000,
+   "valor": 70449.1,
+   "label": "Saldo inicial IRRF s/ salário (implantação 31/12/2025 − parcelamento 08/01/2026)",
+   "extra": false
+  }
+ ],
+ "gerado": "2026-10-08",
+ "obs": "Saldo inicial da conta 2405 em 31/12/2025 (implantação 149.340,86 − parcelamento 78.891,76), conforme planilha de conciliação Jan–Ago/2026."
+}

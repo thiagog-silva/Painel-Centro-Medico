@@ -19,6 +19,7 @@ $mapa = [ordered]@{
   'conciliacao-irrf.html'         = 'Conciliacao_IRRF.html'
   'extratos-bancarios-tasy.html'  = 'extratos-bancarios-tasy.html'
   'faturamento-mensal-tasy.html'  = 'faturamento-mensal-tasy.html'
+  'fornecedores-2301-pagos-sem-nf.html' = 'fornecedores-2301-pagos-sem-nf.html'
 }
 
 function Get-Versao([string]$caminho) {
