@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Conciliação de FGTS — VERSÃO: 2.7.0 — finalizado em 17/11/2026 (2.7.0: a folha agora é lida por funcionário — rescisões da folha × guias (depósito rescisório e 40% conferidos um a um, rescisão da folha sem guia, guia sem Tag identificada pelo nome na folha); 2.6.0 também: pendências que passam de um mês para o outro (pagamentos sem guia e guias sem data de pagamento) com arquivo JSON/memória do navegador e baixa automática quando a guia chega; 2.6.0: leitura opcional da Folha (PDF) com aba "Folha × Razão" (FGTS e consignado da folha × provisão do razão × guias); validação de arquivo errado no razão (conta 2751) e nas guias (não é GFD / empregador diferente); 2.5.0: "Mês a gerar" automático (último mês do razão): o copiar e colar só leva pagamentos desse mês em diante, então um razão com vários meses não repete o que já foi colado antes (seletor para escolher outro mês ou todos); painel "Conferência do mês" com o que está certo e o que falta (guias sem data, sem Tag, pagamentos sem guia, blocos que não fecham). 2.4.0: Tag da guia que vem com data/hora no lugar do nome (guia sem Tag) não vira nome no histórico; pagamentos do razão sem guia abaixo do limite de guia mensal entram no copiar e colar em bloco amarelo "SEM GUIA" (opção); no Resumo, quando o razão não tem pares D=C, os rescisórios da competência vêm da soma das guias rescisórias carregadas (editável). 2.3.0: histórico das linhas de rescisório com " - NOME DO FUNCIONÁRIO" (Tag da guia), com opção para desligar. 2.2.0: 2.2.0: guias pagas depois do último lançamento do razão entram no copiar e colar com a data e o valor da própria guia, marcadas "ainda não lançada" (caso da guia do mês 10 com competência 09); opção para desligar. 2.1.1: removida a etapa Parâmetros: conciliação automática ao carregar o razão e as guias; copiar e colar no formato da planilha manual: blocos GUIA FGTS / PROVISAO FGTS RESCISORIO / PAGTO; leitura das guias GFD reais: Total da Guia com dois-pontos, colunas com Quantidade, consignado, vencimento em linha separada; débitos hist. 112 abatem o consignado). Base oficial estável: alterar somente o que for solicitado. -->
+<!-- Conciliação de FGTS — VERSÃO: 2.7.1 — finalizado em 17/12/2026 (2.7.1: leitura da folha em PDF corrigida; guias com Tag "FGTS NOME" ou só de 40% agora são identificadas pelo valor na conferência por funcionário — o resumo da empresa é procurado em todas as ocorrências de "C.Custo: Total da Empresa" (a página "Resumo dos Valores Totais" também traz esse texto) e não depende mais do corte pela legenda; 2.7.0: a folha agora é lida por funcionário — rescisões da folha × guias (depósito rescisório e 40% conferidos um a um, rescisão da folha sem guia, guia sem Tag identificada pelo nome na folha); 2.6.0 também: pendências que passam de um mês para o outro (pagamentos sem guia e guias sem data de pagamento) com arquivo JSON/memória do navegador e baixa automática quando a guia chega; 2.6.0: leitura opcional da Folha (PDF) com aba "Folha × Razão" (FGTS e consignado da folha × provisão do razão × guias); validação de arquivo errado no razão (conta 2751) e nas guias (não é GFD / empregador diferente); 2.5.0: "Mês a gerar" automático (último mês do razão): o copiar e colar só leva pagamentos desse mês em diante, então um razão com vários meses não repete o que já foi colado antes (seletor para escolher outro mês ou todos); painel "Conferência do mês" com o que está certo e o que falta (guias sem data, sem Tag, pagamentos sem guia, blocos que não fecham). 2.4.0: Tag da guia que vem com data/hora no lugar do nome (guia sem Tag) não vira nome no histórico; pagamentos do razão sem guia abaixo do limite de guia mensal entram no copiar e colar em bloco amarelo "SEM GUIA" (opção); no Resumo, quando o razão não tem pares D=C, os rescisórios da competência vêm da soma das guias rescisórias carregadas (editável). 2.3.0: histórico das linhas de rescisório com " - NOME DO FUNCIONÁRIO" (Tag da guia), com opção para desligar. 2.2.0: 2.2.0: guias pagas depois do último lançamento do razão entram no copiar e colar com a data e o valor da própria guia, marcadas "ainda não lançada" (caso da guia do mês 10 com competência 09); opção para desligar. 2.1.1: removida a etapa Parâmetros: conciliação automática ao carregar o razão e as guias; copiar e colar no formato da planilha manual: blocos GUIA FGTS / PROVISAO FGTS RESCISORIO / PAGTO; leitura das guias GFD reais: Total da Guia com dois-pontos, colunas com Quantidade, consignado, vencimento em linha separada; débitos hist. 112 abatem o consignado). Base oficial estável: alterar somente o que for solicitado. -->
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -182,7 +182,7 @@ details pre{ white-space:pre-wrap; background:var(--surface-alt); border:1px sol
     <div class="tabs" id="tabs"></div>
     <div id="panels"></div>
   </section>
-  <div class="ver">Conciliação de FGTS · v2.7.0 · Contabilidade Integrada</div>
+  <div class="ver">Conciliação de FGTS · v2.7.1 · Contabilidade Integrada</div>
 </div>
 <div class="toast-host" id="toasts"></div>
 
@@ -346,24 +346,37 @@ function parseFolhaResumo(text) {
   const out = { ini: null, fim: null, comp: '', tipo: '', emp: '', ev: [], avisos: [] };
   if (per) { out.ini = parseDate(per[1]); out.fim = parseDate(per[2]); out.comp = compOf(out.fim); out.tipo = per[3].trim().replace(/\s+/g, ' '); }
   const em = /\n\s*([A-ZÀ-Ú][A-ZÀ-Ú .&-]{6,}LTDA|[A-ZÀ-Ú][A-ZÀ-Ú .&-]{6,}S\.?A\.?)\s+Pág/.exec(T) || /(CENTRO MEDICO[^\n]*?LTDA)/.exec(T); if (em) out.emp = em[1].trim();
-  // seção do total da empresa (usa a última ocorrência: é o resumo geral)
-  const re = /C\.?\s*Custo:\s*Total da Empresa/gi; let mm, ini = -1; while ((mm = re.exec(T))) ini = mm.index;
-  if (ini < 0) throw new Error('não encontrei "Resumo dos Eventos — C.Custo: Total da Empresa" nesta folha (é preciso o PDF que inclui o resumo geral da empresa).');
-  let sec = T.slice(ini);
-  const fim = sec.search(/Legenda de incid[êe]ncia|\n\s*C\.?\s*Custo:\s*\d/i); if (fim > 0) sec = sec.slice(0, fim);
-  const col = sec.replace(/\n/g, ' ');
+  // seção do total da empresa. v2.7.1: o texto "C.Custo: Total da Empresa" também pode aparecer na página "Resumo dos Valores Totais da Empresa" (fim da folha), que NÃO tem eventos —
+  // por isso testa todas as ocorrências (da última para a primeira) e fica com a que traz eventos de FGTS; sem o corte pela legenda se o corte zerar os eventos.
+  const re = /C\.?\s*Custo:\s*Total da Empresa/gi; let mm; const inis = []; while ((mm = re.exec(T))) inis.push(mm.index);
+  if (!inis.length) throw new Error('não encontrei "Resumo dos Eventos — C.Custo: Total da Empresa" nesta folha (é preciso o PDF que inclui o resumo geral da empresa).');
   const NUM = '\\d{1,3}(?:\\.\\d{3})*,\\d{2}';
   const rx = new RegExp('(?<![\\d.,])(\\d{3,4})\\s+((?:(?!' + NUM + ').){2,48}?)\\s+((?:' + NUM + '\\s+){1,2})(?:[A-Z]-?\\s+){0,4}(\\d{1,4})\\s+(\\d{1,4})(?=\\s|$)', 'g');
-  const seen = new Set();
-  while ((mm = rx.exec(col))) {
-    const cod = mm[1], desc = mm[2].trim().replace(/\s+/g, ' ');
-    const isF = /^FGTS/i.test(desc), isC = /^(Desc\s+eConsig|Desc\s+Prov\s+eConsig|Estorno\s+Prov\s+eConsig)/i.test(desc);
-    if (!isF && !isC) continue;
-    if (seen.has(cod)) { out.avisos.push('Evento ' + cod + ' aparece mais de uma vez no resumo — usei a primeira ocorrência.'); continue; }
-    seen.add(cod);
-    const nums = mm[3].trim().split(/\s+/).map(parseNum);
-    out.ev.push({ cod, desc, valor: nums[nums.length - 1], grupo: isF ? 'fgts' : /^Estorno/i.test(desc) ? 'consigEstorno' : /^Desc\s+Prov/i.test(desc) ? 'consigProv' : 'consigDesc', qtd: +mm[4] });
+  const lerEventos = (col) => {
+    const ev = [], av = [], seen = new Set(); let m2; rx.lastIndex = 0;
+    while ((m2 = rx.exec(col))) {
+      const cod = m2[1], desc = m2[2].trim().replace(/\s+/g, ' ');
+      const isF = /^FGTS/i.test(desc), isC = /^(Desc\s+eConsig|Desc\s+Prov\s+eConsig|Estorno\s+Prov\s+eConsig)/i.test(desc);
+      if (!isF && !isC) continue;
+      if (seen.has(cod)) { av.push('Evento ' + cod + ' aparece mais de uma vez no resumo — usei a primeira ocorrência.'); continue; }
+      seen.add(cod);
+      const nums = m2[3].trim().split(/\s+/).map(parseNum);
+      ev.push({ cod, desc, valor: nums[nums.length - 1], grupo: isF ? 'fgts' : /^Estorno/i.test(desc) ? 'consigEstorno' : /^Desc\s+Prov/i.test(desc) ? 'consigProv' : 'consigDesc', qtd: +m2[4] });
+    }
+    return { ev, av };
+  };
+  let achou = null;
+  for (const modo of ['cortado', 'inteiro']) {
+    for (let k = inis.length - 1; k >= 0 && !achou; k--) {
+      let sec = T.slice(inis[k]);
+      if (modo === 'cortado') { const fim = sec.search(/Legenda de incid[êe]ncia|\n\s*C\.?\s*Custo:\s*\d/i); if (fim > 0) sec = sec.slice(0, fim); }
+      else { const fim = sec.search(/Resumo dos Valores Totais/i); if (fim > 0) sec = sec.slice(0, fim); sec = sec.slice(0, 60000); }
+      const r = lerEventos(sec.replace(/\n/g, ' '));
+      if (r.ev.some(e => e.grupo === 'fgts')) { achou = r; if (modo === 'inteiro') r.av.push('O resumo da empresa foi lido sem o corte da legenda (layout do PDF diferente do usual) — confira os totais com o relatório.'); }
+    }
+    if (achou) break;
   }
+  if (achou) { out.ev = achou.ev; achou.av.forEach(x => out.avisos.push(x)); }
   const sum = g => r2(out.ev.filter(e => e.grupo === g).reduce((a, e) => a + e.valor, 0));
   out.fgtsTotal = sum('fgts');
   out.fgts13 = r2(out.ev.filter(e => e.grupo === 'fgts' && FOLHA_13.includes(e.cod)).reduce((a, e) => a + e.valor, 0));
@@ -402,7 +415,7 @@ function parseFolhaColab(T) {
     .map(e => Object.assign(e, { depRes: r2(g(e, '335') + g(e, '497') + g(e, '5065')), multa: r2(g(e, '498')) }));
 }
 const tokNome = s => norm(s).replace(/[^A-Z ]/g, ' ').split(' ').filter(Boolean);
-const nomeDaTag = t => String(t || '').replace(/^\s*RESC[IÍ]S[AÃ]O\b\s*[-:]?\s*/i, '').replace(/\s+/g, ' ').trim();
+const nomeDaTag = t => String(t || '').replace(/^\s*(?:RESC[IÍ]S[AÃ]O|FGTS)\b\s*[-:]?\s*/i, '').replace(/\s+/g, ' ').trim();   // v2.7.1: tag "FGTS NOME" (sem a palavra RESCISAO) também vale
 const guiaRescComp = (g, comp) => { let r = 0, i = 0, n = 0; (g.comps || []).forEach(c => { if (c.tipo !== 'consig' && c.comp === comp && ((c.resc || 0) > 0 || (c.indeniz || 0) > 0)) { r += c.resc || 0; i += c.indeniz || 0; n++; } }); return { n, resc: r2(r), indeniz: r2(i) }; };
 // guias sem Tag: identifica o funcionário pelo valor do depósito rescisório (e do 40%) na folha
 function nomesDaFolha(f, guias) {
@@ -412,9 +425,13 @@ function nomesDaFolha(f, guias) {
   let n = 0;
   (guias || []).forEach(g => {
     delete g.tagAuto;
-    if ((g.tag || '').trim() || !(g.total > 0)) return;
-    const v = guiaRescComp(g, f.comp); if (!v.n || !v.resc) return;
-    const cand = f.resc.filter(e => !usados.has(e.mat) && Math.abs(e.depRes - v.resc) <= 0.05 && Math.abs(e.multa - v.indeniz) <= 20);
+    if (!(g.total > 0)) return;
+    // v2.7.1: guia com Tag que não identifica nenhum funcionário (ex.: "FGTS MARIANA", só o 1º nome) também é identificada pelo valor; guia só de 40% (depósito 0) também vale
+    if ((g.tag || '').trim()) { const tk = tokNome(nomeDaTag(g.tag)); if (tk.length >= 2 && f.resc.some(e => { const te = tokNome(e.nome); return tk.every(t => te.includes(t)); })) return; }
+    const v = guiaRescComp(g, f.comp); if (!v.n || (!v.resc && !v.indeniz)) return;
+    let cand = f.resc.filter(e => !usados.has(e.mat) && Math.abs(e.depRes - v.resc) <= 0.05 && Math.abs(e.multa - v.indeniz) <= 20);
+    // v2.7.1: sem casar depósito + 40%, tenta só pelo 40% (único e > 0): a guia aparece como DIFERENÇA no depósito em vez de "sem guia"
+    if (!cand.length && v.indeniz > 0) cand = f.resc.filter(e => !usados.has(e.mat) && e.multa > 0 && Math.abs(e.multa - v.indeniz) <= 0.05);
     if (cand.length === 1) { g.tagAuto = 'RESCISAO ' + cand[0].nome; usados.add(cand[0].mat); n++; }
   });
   return n;
@@ -425,7 +442,7 @@ function compararResc(f, guias) {
   const gs = (guias || []).filter(g => g.total > 0);
   for (const e of f.resc || []) {
     const te = tokNome(e.nome);
-    let cand = gs.filter(g => { const t = (g.tag || g.tagAuto || '').trim(); if (!t) return false; const tk = tokNome(nomeDaTag(t)); return tk.length >= 2 && tk.every(x => te.includes(x)); });
+    let cand = gs.filter(g => { const t = (g.tagAuto || g.tag || '').trim(); if (!t) return false; const tk = tokNome(nomeDaTag(t)); return tk.length >= 2 && tk.every(x => te.includes(x)); });
     if (cand.length > 1) { const perto = cand.filter(g => { const v = guiaRescComp(g, f.comp); return v.n && Math.abs(v.resc - e.depRes) <= TOL; }); if (perto.length) cand = perto; }
     const g = cand[0];
     const base = { nome: e.nome, mat: e.mat, demissao: e.demissao, depFolha: e.depRes, multaFolha: e.multa };
@@ -797,7 +814,7 @@ function copiarLinhas(res, opts, lines) {
   const R = (tipo, data, hist, valor, status, ref) => ({ tipo, data, hist, valor: r2(valor), status: status || '', ref: ref || '' });
   const lab = c => c.replace('/', '.');
   // v2.3.0: nome do funcionário (da Tag da guia, sem a palavra RESCISAO) como sufixo " - NOME" no histórico das linhas de rescisório
-  const nomeG = g => { const t = String((g && (g.tag || g.tagAuto)) || '').replace(/^\s*RESC[IÍ]S[AÃ]O\b\s*[-:]?\s*/i, '').replace(/\s+/g, ' ').trim(); return t.toUpperCase(); };
+  const nomeG = g => { const t = String((g && (g.tagAuto || g.tag)) || '').replace(/^\s*(?:RESC[IÍ]S[AÃ]O|FGTS)\b\s*[-:]?\s*/i, '').replace(/\s+/g, ' ').trim(); return t.toUpperCase(); };
   const suf = gs => { if (opts.comNome === false) return ''; const ns = []; (Array.isArray(gs) ? gs : [gs]).forEach(g => { const n = nomeG(g); if (n && ns.indexOf(n) < 0) ns.push(n); }); return ns.length ? ' - ' + ns.join(' / ') : ''; };
   const matchedAll = matched;
   const mensais = matchedAll.filter(x => x.g.total >= lim && x.deb.some(d => noMes(d.data, d.deb))), resc = matchedAll.filter(x => x.g.total < lim);
@@ -1183,8 +1200,8 @@ if (typeof module !== 'undefined') module.exports = { copiarLinhas, parseRazao, 
       if (rev.length) h += it('warn', rev.length + ' guia(s) para revisar (divergência de valor/data ou vários candidatos)', rev.map(x => nm(x.g)).join('; '));
       if (nao.length) h += it('warn', nao.length + ' guia(s) paga(s) sem lançamento no razão', nao.map(x => nm(x.g)).join('; '));
       const st = R.guias.filter(x => !(x.g.tag || '').trim() && !x.g.tagAuto);
-      const sa = R.guias.filter(x => !(x.g.tag || '').trim() && x.g.tagAuto);
-      if (sa.length) h += it('ok', sa.length + ' guia(s) sem Tag identificada(s) pela folha', sa.map(x => esc(x.g.id || x.g.nome) + ' → ' + esc(nomeDaTag(x.g.tagAuto))).join('; ') + ' (pelo valor do depósito rescisório e do 40%)');
+      const sa = R.guias.filter(x => x.g.tagAuto);
+      if (sa.length) h += it('ok', sa.length + ' guia(s) sem Tag (ou com Tag sem o nome completo) identificada(s) pela folha', sa.map(x => esc(x.g.id || x.g.nome) + ' → ' + esc(nomeDaTag(x.g.tagAuto))).join('; ') + ' (pelo valor do depósito rescisório e do 40%)');
       if (st.length) h += it('warn', st.length + ' guia(s) sem Tag (nome do funcionário)', st.map(x => esc(x.g.id || x.g.nome)).join('; ') + ' — o histórico dessas linhas sai sem nome');
     }
     if (S.pend){

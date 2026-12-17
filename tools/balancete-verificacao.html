@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="pt-BR">
-<!-- VERSÃO: 1.0.0 — finalizada em 01/10/2026 — Balancete de Verificação (CSV do sistema -> padrão Balancete CM) -->
+<!-- VERSÃO: 1.1.0 — 17/12/2026 — Balancete de Verificação (CSV do sistema -> padrão Balancete CM)
+     1.1.0: Excel compatível com o Microsoft Excel (sem agrupamento/outline), retirado o recolher por nível, PDF e Excel em A4 retrato -->
+<!-- 1.0.0 — finalizada em 01/10/2026 -->
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -246,13 +248,7 @@ code.k{ background:var(--surface-alt); border:1px solid var(--border); padding:1
 .rep-table td.num.zero{ color:var(--muted); opacity:.6; }
 .rep-table td.num.sal{ border-left:1px solid color-mix(in srgb, var(--border) 80%, transparent); }
 .rep-table thead th.sal{ border-left:1px solid color-mix(in srgb, var(--border) 80%, transparent); }
-.desc{ display:flex; align-items:center; gap:6px; padding-left:calc(var(--d) * 16px); }
-.tog{ flex:none; width:18px; height:18px; border-radius:5px; background:transparent; color:var(--muted); display:inline-flex; align-items:center; justify-content:center; padding:0; border:none; }
-.tog::before{ content:""; width:6px; height:6px; border-right:1.8px solid currentColor; border-bottom:1.8px solid currentColor; transform:rotate(-45deg); transition:transform .12s; }
-.tog[aria-expanded="true"]::before{ transform:rotate(45deg); margin-top:-2px; }
-.tog:hover{ background:var(--accent-soft); color:var(--ink); }
-.tog.static{ pointer-events:none; opacity:.55; }
-.spc{ flex:none; width:18px; height:18px; }
+.desc{ padding-left:calc(var(--d) * 16px); }
 .rep-table .flag{ font-family:var(--font-mono); font-size:11px; font-weight:700; margin-left:2px; cursor:help; }
 .rep-table mark{ background:var(--accent-soft); color:var(--ink); text-decoration:underline; text-underline-offset:2px; border-radius:2px; padding:0 1px; }
 
@@ -283,7 +279,7 @@ code.k{ background:var(--surface-alt); border:1px solid var(--border); padding:1
 }
 
 /* ================= Impressão / PDF ================= */
-@page{ size:A4 landscape; margin:11mm 10mm 13mm; @bottom-center{ content:counter(page) " / " counter(pages); font-size:8pt; } }
+@page{ size:A4 portrait; margin:10mm 8mm 12mm; @bottom-center{ content:counter(page) " / " counter(pages); font-size:8pt; } }
 @media print{
   :root, :root:not([data-theme="light"]), :root[data-theme="dark"]{
     --bg:#fff; --surface:#fff; --surface-alt:#ececec; --ink:#000; --muted:#555; --border:#bbb;
@@ -291,7 +287,7 @@ code.k{ background:var(--surface-alt); border:1px solid var(--border); padding:1
     color-scheme: light;
   }
   body{ padding:0; background:var(--bg); }
-  .topbar, #card1, .toast-host, .step-head, .summary-grid, #checks, .toolbar, .tog{ display:none !important; }
+  .topbar, #card1, .toast-host, .step-head, .summary-grid, #checks, .toolbar{ display:none !important; }
   .app-shell{ max-width:none; }
   #card2{ border:none; box-shadow:none; padding:0; margin:0; opacity:1 !important; }
   .report{ border:none; margin:0; border-radius:0; overflow:visible; }
@@ -299,19 +295,23 @@ code.k{ background:var(--surface-alt); border:1px solid var(--border); padding:1
   .rep-head{ padding:0 0 8px; }
   .rep-head h2{ font-size:17pt; margin:2px 0 4px; }
   .rep-head .meta{ font-size:8.5pt; }
-  .rep-table{ font-size:8pt; }
+  .rep-table{ font-size:7.2pt; width:100%; }
   .rep-table thead{ display:table-header-group; }
-  .rep-table thead th{ position:static; font-size:7pt; padding:5px 6px; }
-  .rep-table tbody td{ padding:2.5px 6px; }
-  .rep-table td.num{ font-size:7.8pt; min-width:0; }
+  .rep-table thead th{ position:static; font-size:6.5pt; padding:4px 4px; white-space:normal; }
+  .rep-table tbody td{ padding:2px 4px; }
+  .rep-table .c-cls, .rep-table .c-conta{ font-size:6.6pt; }
+  .rep-table .c-desc{ min-width:0; }
+  .rep-table td.num{ font-size:6.9pt; min-width:0; }
+  .rep-table td.num .dc{ margin-left:3px; font-size:6pt; }
   .rep-table tr{ break-inside:avoid; }
-  .rep-table tr.lv1 td{ padding-block:5px; font-size:8pt; }
+  .rep-table tr.lv1 td{ padding-block:4px; font-size:7.2pt; letter-spacing:.02em; }
+  .rep-table tr.lv1 td.num{ font-size:6.9pt; }
   .rep-table tr.lv1 td, .rep-table tr.lv2 td{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   .rep-table tbody tr:hover td{ background:inherit; }
-  .desc{ padding-left:calc(var(--d) * 9px); }
-  .spc{ display:none; }
+  .desc{ padding-left:calc(var(--d) * 6px); }
   .rep-foot{ break-inside:avoid; padding:10px 0 0; }
-  .sigs{ margin-top:22px; padding-top:60pt; font-size:9.5pt; }
+  .rep-table .c-conta, .rep-table th.c-conta{ display:table-cell; }
+  .sigs{ grid-template-columns:1fr 1fr; gap:20px 40px; margin-top:22px; padding-top:60pt; font-size:9pt; }
 }
 </style>
 </head>
@@ -386,7 +386,7 @@ code.k{ background:var(--surface-alt); border:1px solid var(--border); padding:1
       <div class="step-num">2</div>
       <div>
         <h2>Balancete</h2>
-        <p class="step-sub">Recolha por nível, busque contas, oculte as zeradas e exporte. Os saldos mostram o valor com a natureza (<b>D</b>/<b>C</b>).</p>
+        <p class="step-sub">Busque contas, filtre por grupo, oculte as zeradas e exporte. Os saldos mostram o valor com a natureza (<b>D</b>/<b>C</b>).</p>
       </div>
     </div>
 
@@ -402,7 +402,6 @@ code.k{ background:var(--surface-alt); border:1px solid var(--border); padding:1
         </div>
       </div>
       <div class="tb-row">
-        <div class="tb-group"><span class="tb-label">Nível</span><div class="seg" id="seg"></div></div>
         <div class="tb-group"><span class="tb-label">Grupo</span><div class="chips" id="chips"></div></div>
         <label class="check"><input type="checkbox" id="optZero"> Ocultar contas zeradas</label>
       </div>
@@ -626,7 +625,7 @@ function buildModel(table){
 
 /* ===== Estado ===== */
 let model = null;
-const S = { q:'', group:'', hideZero:false, collapsed:new Set(), fix:new Set() };
+const S = { q:'', group:'', hideZero:false, fix:new Set() };
 
 function recalc(){
   model.rows.forEach(r=>{
@@ -726,10 +725,6 @@ function renderHead(){
 }
 
 /* ===== Tabela ===== */
-function ancestorCollapsed(r){
-  for (let p=r.parent; p; p=p.parent) if (S.collapsed.has(p.cls)) return true;
-  return false;
-}
 function visibleRows(){
   const q = norm(S.q.trim());
   let base = model.rows;
@@ -746,7 +741,7 @@ function visibleRows(){
       }
     });
   }
-  return { list: model.rows.filter(r=> baseSet.has(r.cls) && (match ? match.has(r.cls) : !ancestorCollapsed(r))), q, forced: !!match };
+  return { list: model.rows.filter(r=> baseSet.has(r.cls) && (!match || match.has(r.cls))), q };
 }
 function hl(text, q){
   if (!q) return esc(text);
@@ -760,7 +755,7 @@ function numCell(v, nat, withDC, extra){
   return `<td class="num ${extra||''}">${absBrl(v)}<i class="dc">${dcOf(v,nat)}</i></td>`;
 }
 function renderTable(){
-  const {list, q, forced} = visibleRows();
+  const {list, q} = visibleRows();
   const tb = $('#tbody');
   if (!list.length){
     tb.innerHTML = '<tr class="is-empty"><td colspan="7">Nenhuma conta para os filtros atuais.</td></tr>';
@@ -768,17 +763,13 @@ function renderTable(){
   }
   const html = [];
   list.forEach(r=>{
-    const [a,d,c,s] = r.eff, isP = r.children.length>0;
-    const open = forced || !S.collapsed.has(r.cls);
-    const tog = isP
-      ? `<button class="tog ${forced?'static':''}" type="button" aria-expanded="${open}" aria-label="${open?'Recolher':'Expandir'} ${esc(r.desc)}" data-t="${esc(r.cls)}"></button>`
-      : '<span class="spc"></span>';
+    const [a,d,c,s] = r.eff;
     const flag = r.diverge ? (S.fix.has(r.cls) ? ' <span class="flag" title="Total corrigido pela soma das contas filhas">‡</span>' : ' <span class="flag" title="Total informado pelo sistema diverge da soma das contas filhas">†</span>') : '';
     html.push(
       `<tr class="lv${Math.min(r.lvl,6)}" data-c="${esc(r.cls)}">` +
       `<td class="c-cls">${hl(r.cls,q)}</td>` +
       `<td class="c-conta">${hl(r.conta,q)}</td>` +
-      `<td class="c-desc"><div class="desc" style="--d:${r.lvl-1}">${tog}<span>${hl(r.desc,q)}${flag}</span></div></td>` +
+      `<td class="c-desc"><div class="desc" style="--d:${r.lvl-1}"><span>${hl(r.desc,q)}${flag}</span></div></td>` +
       numCell(a, r.nat, true) + numCell(d, r.nat, false) + numCell(c, r.nat, false) + numCell(s, r.nat, true, 'sal') +
       `</tr>`
     );
@@ -787,19 +778,7 @@ function renderTable(){
 }
 
 /* ===== Barra de ferramentas ===== */
-function levelSet(n){ return new Set(model.rows.filter(r=>r.children.length && r.lvl>=n).map(r=>r.cls)); }
-function activeLevel(){
-  for (let n=1; n<=model.maxLvl; n++){
-    const t = levelSet(n);
-    if (t.size===S.collapsed.size && [...t].every(x=>S.collapsed.has(x))) return n;
-  }
-  return 0;
-}
 function renderToolbar(){
-  const al = activeLevel();
-  let segs = '';
-  for (let n=1; n<=model.maxLvl; n++) segs += `<button type="button" data-lvl="${n}" class="${al===n?'on':''}" title="${n===model.maxLvl?'Todas as contas':'Mostrar até o nível '+n}">${n}</button>`;
-  $('#seg').innerHTML = segs;
   const gs = model.rows.filter(r=>r.lvl===1);
   $('#chips').innerHTML = `<button type="button" class="chip ${S.group===''?'on':''}" data-g="">Todos</button>` +
     gs.map(r=>`<button type="button" class="chip ${S.group===r.grp?'on':''}" data-g="${r.grp}">${esc(r.cls)} · ${esc(r.desc)}</button>`).join('');
@@ -830,15 +809,16 @@ async function exportXlsx(){
     await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
     const per = periodoTxt();
     const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet('Balancete ' + per.replace('/','.'), {
+    // Sem agrupamento (outline): ExcelJS grava <sheetPr> fora da ordem do schema quando há outline + ajustar à página,
+    // e o Microsoft Excel recusa o arquivo (só o LibreOffice abria).
+    const ws = wb.addWorksheet('Balancete ' + per.replace('/','-'), {
       views:[{state:'frozen', ySplit:6, showGridLines:false}],
-      properties:{ outlineProperties:{ summaryBelow:false } },
-      pageSetup:{ orientation:'landscape', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:0, printTitlesRow:'6:6',
-                  margins:{left:.4,right:.4,top:.5,bottom:.6,header:.3,footer:.3} }
+      pageSetup:{ orientation:'portrait', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:0, printTitlesRow:'6:6',
+                  horizontalCentered:true, margins:{left:.3,right:.3,top:.45,bottom:.55,header:.25,footer:.25} }
     });
     ws.headerFooter.oddFooter = '&C&P / &N';
     ws.columns = [
-      {width:21},{width:11},{width:64},{width:18},{width:3.5},{width:18},{width:18},{width:18},{width:3.5}
+      {width:19},{width:9},{width:48},{width:16},{width:3},{width:15},{width:15},{width:16},{width:3}
     ];
     const FONT = 'Calibri';
     const black = {argb:'FF000000'}, lgray = {argb:'FFEDEDED'}, mgray = {argb:'FFF7F7F7'};
@@ -885,7 +865,6 @@ async function exportXlsx(){
         if (r.lvl===1){ cell.fill = {type:'pattern',pattern:'solid',fgColor:lgray}; cell.border = {top:{style:'medium',color:black}, bottom:{style:'thin',color:black}}; }
         else if (r.lvl===2){ cell.fill = {type:'pattern',pattern:'solid',fgColor:mgray}; cell.border = {top:{style:'thin',color:black}, bottom:{style:'hair',color:{argb:'FFBBBBBB'}}}; }
       }
-      row.outlineLevel = Math.min(r.lvl-1, 7);
       rn++;
     });
     rn += 3;
@@ -918,7 +897,7 @@ async function handleFile(file){
     const cnt = {';':(first.match(/;/g)||[]).length, '\t':(first.match(/\t/g)||[]).length, ',':(first.match(/,/g)||[]).length};
     const delim = Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
     model = buildModel(parseCSV(text, cnt[delim] ? delim : ';'));
-    S.q=''; S.group=''; S.hideZero=false; S.fix=new Set(); S.collapsed=new Set();
+    S.q=''; S.group=''; S.hideZero=false; S.fix=new Set();
     $('#q').value=''; $('#optZero').checked=false;
     $('#fileChip').textContent = file.name + ' · ' + model.rows.length + ' contas';
     $('#fileInfo').style.display = 'block'; $('#drop').style.display = 'none';
@@ -950,19 +929,9 @@ function bindUI(){
     if (e.key==='/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && model){ e.preventDefault(); $('#q').focus(); }
   });
   $('#optZero').addEventListener('change', e=>{ S.hideZero = e.target.checked; if (model) refresh(); });
-  $('#seg').addEventListener('click', e=>{
-    const b = e.target.closest('[data-lvl]'); if (!b || !model) return;
-    S.collapsed = levelSet(Number(b.dataset.lvl)); refresh();
-  });
   $('#chips').addEventListener('click', e=>{
     const b = e.target.closest('[data-g]'); if (!b || !model) return;
     S.group = b.dataset.g; refresh();
-  });
-  $('#tbody').addEventListener('click', e=>{
-    const b = e.target.closest('[data-t]'); if (!b || b.classList.contains('static')) return;
-    const c = b.dataset.t;
-    if (S.collapsed.has(c)) S.collapsed.delete(c); else S.collapsed.add(c);
-    refresh();
   });
   $('#checks').addEventListener('change', e=>{
     const c = e.target.dataset && e.target.dataset.fix; if (!c) return;

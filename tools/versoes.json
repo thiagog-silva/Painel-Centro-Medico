@@ -1,29 +1,29 @@
 {
-    "geradoEm":  "2026-12-16T10:51:30",
+    "geradoEm":  "2026-12-17T14:24:51",
     "ferramentas":  {
                         "conciliacao-fgts.html":  {
-                                                      "versao":  "2.7.0",
-                                                      "bytes":  115026
+                                                      "versao":  "2.7.1",
+                                                      "bytes":  117173
                                                   },
                         "extrair-dados-folha.html":  {
-                                                         "versao":  "1.5.0",
-                                                         "bytes":  56153
+                                                         "versao":  "1.7.0",
+                                                         "bytes":  61000
                                                      },
                         "resumo-estoque-balancete.html":  {
-                                                              "versao":  "1.1.0",
-                                                              "bytes":  1499991
+                                                              "versao":  "1.2.0",
+                                                              "bytes":  1518186
                                                           },
                         "zerar-cr.html":  {
                                               "versao":  "1.0.0",
                                               "bytes":  55123
                                           },
                         "balancete-verificacao.html":  {
-                                                           "versao":  "1.0.0",
-                                                           "bytes":  54330
+                                                           "versao":  "1.1.0",
+                                                           "bytes":  52619
                                                        },
                         "conciliacao-irrf.html":  {
-                                                      "versao":  "1.7.0",
-                                                      "bytes":  94364
+                                                      "versao":  "1.8.0",
+                                                      "bytes":  94987
                                                   },
                         "extratos-bancarios-tasy.html":  {
                                                              "versao":  "1.5.1",

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- VERSÃO: 1.5.0 — validação de arquivo errado (PDF que não é a folha, CSV sem férias/rescisão, período do CSV diferente do da folha, arquivo que não é CSV/PDF); 1.4.0: CSV do mês anterior (vincula férias/rescisões pagas antes do período sem entrar na colagem) e rescisão com nome parcial no banco; 1.3.0 — padrão do Painel de Automação com paleta exclusiva São Nicolau, aplicado em 01/10/2026; 1.2.0 paleta; 1.1.0 layout da planilha; 1.0.0 base -->
+<!-- VERSÃO: 1.7.0 — colagem agrupa férias pagas em lote/individual do mês anterior (folha dos funcionários + linha do banco do mês anterior, opção marcada por padrão) e lote que cobre todos os funcionários da data (mesmo com mais de 8) passa a casar; 1.6.0 — lote do banco que cobre a folha menos 1–2 funcionários passa a casar (o que sobrar aparece como pagamento não encontrado, com o lote de referência); conferência da conta 1653 (desconto adto férias da folha × crédito "Líquido de Férias" do razão); adiantamento do mês seguinte identificado no banco sem par; 1.5.0 — validação de arquivo errado (PDF que não é a folha, CSV sem férias/rescisão, período do CSV diferente do da folha, arquivo que não é CSV/PDF); 1.4.0: CSV do mês anterior (vincula férias/rescisões pagas antes do período sem entrar na colagem) e rescisão com nome parcial no banco; 1.3.0 — padrão do Painel de Automação com paleta exclusiva São Nicolau, aplicado em 01/10/2026; 1.2.0 paleta; 1.1.0 layout da planilha; 1.0.0 base -->
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -253,7 +253,7 @@ tr.nomatch td{ background:var(--surface-alt); color:var(--muted); }
         <div class="files" id="csvNames"></div>
       </div>
       <div class="drop">
-        <div class="dropzone" id="dzPrev"><strong>CSV do mês anterior (opcional)</strong><span>para vincular pagamentos antecipados — não entram na colagem</span></div>
+        <div class="dropzone" id="dzPrev"><strong>CSV do mês anterior (opcional)</strong><span>para vincular pagamentos antecipados — agrupados na colagem (opção abaixo)</span></div>
         <input type="file" id="prevInput" accept=".csv,text/csv" multiple hidden>
         <div class="files" id="prevNames"></div>
       </div>
@@ -261,6 +261,7 @@ tr.nomatch td{ background:var(--surface-alt); color:var(--muted); }
     <div class="field-row">
       <div class="field"><label for="thrField">Alertar se a diferença passar de (dias)</label><input type="number" id="thrField" value="5" min="0"></div>
       <div class="field"><label for="winField">Janela para pagamentos em lote (dias)</label><input type="number" id="winField" value="7" min="0"></div>
+      <div class="field"><label for="agrupaPrev">Pagos no mês anterior</label><label style="text-transform:none;letter-spacing:0;font-weight:500;display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="agrupaPrev" checked> Agrupar na colagem (folha + linha do banco do mês anterior)</label></div>
     </div>
     <div class="actions-row">
       <button class="btn-primary" id="runBtn" disabled>Processar</button>
@@ -460,6 +461,7 @@ bindDrop(dzPrev,prevInput,fs=>{
   refreshFiles();
 });
 runBtn.addEventListener('click',run);
+$('agrupaPrev').addEventListener('change',()=>{ if($('results').style.display==='block'&&!runBtn.disabled) run(); });
 $('resetBtn').addEventListener('click',()=>{
   pdfFile=null; csvFiles=[]; prevFiles=[]; pdfInput.value=''; csvInput.value=''; prevInput.value='';
   refreshFiles(); clearError(); showNotice(''); progressWrap.style.display='none'; $('results').style.display='none'; setSteps(1);
@@ -512,8 +514,9 @@ async function readBank(files){
         nome=m?m[1].replace(/\s+(Rescis.*A Pagar)$/i,'').trim():'';
       } else if(/FERIAS/.test(nt)&&!/LIQUIDO DE FERIAS/.test(nt)&&/\[[^\]]+\]/.test(texto)) tipo='ferias';
       else tipo='outro';
+      const liq=/LIQUIDO DE FERIAS/.test(nt);
       const bm=texto.match(/\[([^\]]+)\]/);
-      const rec={ lanc:(r[iL]||'').trim(), ms:parseDate(data), cents:toCents(val), banco:bm?bm[1]:'', tipo, nome, texto, compl:((r[iC]||'').replace(/\s+/g,' ').trim()||texto), arquivo:file.name };
+      const rec={ lanc:(r[iL]||'').trim(), ms:parseDate(data), cents:toCents(val), banco:bm?bm[1]:'', tipo, nome, liq, texto, compl:((r[iC]||'').replace(/\s+/g,' ').trim()||texto), arquivo:file.name };
       const key=rec.lanc+'|'+data+'|'+rec.cents;
       if(seen.has(key)) continue; seen.add(key);
       out.push(rec);
@@ -615,6 +618,18 @@ function subsetSum(cands,target,maxK){
   })(0,target);
   return sols;
 }
+/* lote que cobre quase todos: soma de todos os candidatos MENOS 1 ou 2 funcionários = valor do banco (ex.: um pagamento ficou fora do lançamento) */
+function complemento(cands,target){
+  const total=cands.reduce((a,c)=>a+c.cents,0), dif=total-target, n=cands.length, sols=[];
+  if(dif<0) return sols;
+  if(dif===0) return n>=2?[cands.slice()]:sols;      // lote = todos os funcionários da data (passa de 8 pessoas)
+  if(n<4) return sols;
+  for(let i=0;i<n;i++) if(cands[i].cents===dif) sols.push(cands.filter((_,k)=>k!==i));
+  if(sols.length) return sols;
+  for(let i=0;i<n&&sols.length<50;i++) for(let j=i+1;j<n&&sols.length<50;j++)
+    if(cands[i].cents+cands[j].cents===dif) sols.push(cands.filter((_,k)=>k!==i&&k!==j));
+  return sols;
+}
 function matchCore(rows,bk,thr,win,cMax){
   const pairPass=(maxDays)=>{
     const cand=[];
@@ -634,14 +649,15 @@ function matchCore(rows,bk,thr,win,cMax){
                     .map(r=>({r,cents:r.f.cents,ad:Math.abs(dayDiff(r.f.pagMs,b.ms))}))
                     .sort((x,y)=>y.cents-x.cents);
     if(cands.length<2) return;
-    const sols=subsetSum(cands,b.cents,8);
+    let sols=subsetSum(cands,b.cents,8), parcial=false;
+    if(!sols.length){ sols=complemento(cands,b.cents); parcial=sols.length>0; }
     if(!sols.length) return;
     const score=s=>s.reduce((a,c)=>a+c.ad,0);
     sols.sort((x,y)=>score(x)-score(y)||x.length-y.length);
     const best=sols[0];
     const empate=sols.filter(s=>score(s)===score(best)&&s.length===best.length).length>1;
     b.used=true;
-    best.forEach(c=>{ c.r.b=b; c.r.tipo='lote'; c.r.lote={n:best.length,total:b.cents,ref:b.lanc}; c.r.ambiguo=empate; });
+    best.forEach(c=>{ c.r.b=b; c.r.tipo='lote'; c.r.lote={n:best.length,total:b.cents,ref:b.lanc,parcial}; c.r.ambiguo=empate; });
   });
   pairPass(cMax);                                       // C: valor igual, qualquer data (ou até cMax dias)
 }
@@ -726,6 +742,10 @@ function render(folha,bank,thr,win,mf,mr,hasPrev,bankPrevN){
     rowsF.push([o.cad,o.nome,o.hist,o.desc,o.gozo,o.pgf,o.liq,o.rest,o.pb,o.hb,o.diff,o.tipo,o.sitTxt]);
     htmlF.push(`<tr${o.cls}><td class="mono">${esc(o.cad)}</td><td>${esc(o.nome)}${o.sub?`<span class="small">${esc(o.sub)}</span>`:''}</td><td class="mono">${esc(o.hist)}</td><td class="num mono">${o.desc}</td><td class="mono">${esc(o.gozo)}</td><td class="mono">${o.pgf}</td><td class="num mono">${o.liq}</td><td class="num mono">${o.rest}</td><td class="mono">${esc(o.pb)}</td><td>${esc(o.hb)}</td><td class="num mono">${o.diff===''?'':(o.diff>0?'+':'')+o.diff}</td><td>${esc(o.tipo)}</td><td>${o.sit}</td></tr>`);
   };
+  const fimMs=per?parseDate(per.fim):null;
+  // lote do banco que cobre os demais funcionários da mesma data de pagamento (sobrou este)
+  const loteDoDia = f => { for(const r of mf.rows){ const l=r.b&&r.lote?r.lote:(r.prev&&r.prev.lote); if(l&&l.parcial&&r.f.pagMs===f.pagMs) return {l,ms:(r.b||r.prev.b).ms}; } return null; };
+  let cFalta=0;
   mf.rows.forEach(r=>{
     const f=r.f, b=r.b, d=descMap.get(f.cad); let diff='', sit='', tipo='', pb='', hb='', cls='';
     if(b){
@@ -746,7 +766,9 @@ function render(folha,bank,thr,win,mf,mr,hasPrev,bankPrevN){
       cPrev++; vPrev+=f.cents;
     } else {
       cls=' class="nomatch"';
-      if(iniMs!==null&&f.pagMs<iniMs){
+      const ld=loteDoDia(f);
+      if(ld){ sit=chip('bad',`Pagamento não encontrado · lote de ${fmtDate(ld.ms)} (R$ ${fmtBRL(ld.l.total)}) cobre os outros ${ld.l.n} func. da mesma data e não inclui este valor`); cSem++; cFalta++; }
+      else if(iniMs!==null&&f.pagMs<iniMs){
         if(hasPrev){ sit=chip('bad','Sem lançamento · nem no mês anterior'); cSem++; }
         else { sit=chip('mute','Sem lançamento · pgto em mês anterior (suba o CSV do mês anterior)'); cAnterior++; }
       }
@@ -765,12 +787,22 @@ function render(folha,bank,thr,win,mf,mr,hasPrev,bankPrevN){
   // layout da planilha — férias
   const blkF1=[...grpF.entries()].filter(([b])=>!demB.has(b)).sort((x,y)=>byDate(x[0],y[0]))
     .flatMap(([b,rs])=>[...rs.slice().sort((x,y)=>x.i-y.i).filter(r=>descMap.get(r.f.cad)).map(r=>folhaLine(r.f.nome,descMap.get(r.f.cad),r.f.cents)), bankLine(b)]);
+  // férias pagas no mês anterior: folha dos funcionários + a linha do banco do mês anterior (a mesma do lote), juntas
+  const agrupa = !!($('agrupaPrev')&&$('agrupaPrev').checked);
+  const grpP=new Map();
+  if(agrupa){
+    mf.rows.forEach(r=>{ if(!r.b&&r.prev){ if(!grpP.has(r.prev.b)) grpP.set(r.prev.b,[]); grpP.get(r.prev.b).push(r); } });
+    grpP.forEach((rs,b)=>{ if(!rs.every(r=>Math.abs(dayDiff(r.f.pagMs,b.ms))<=thr)||!rs.some(r=>descMap.get(r.f.cad))) grpP.delete(b); });
+  }
+  const noGrpP=new Set(); grpP.forEach(rs=>rs.forEach(r=>noGrpP.add(r)));
+  const blkFP=[...grpP.entries()].sort((x,y)=>byDate(x[0],y[0]))
+    .flatMap(([b,rs])=>[...rs.slice().sort((x,y)=>x.i-y.i).map(r=>folhaLine(r.f.nome,descMap.get(r.f.cad),r.f.cents)), bankLine(b)]);
   const un=[];
-  mf.rows.forEach(r=>{ const d=descMap.get(r.f.cad); if(d&&!(r.b&&!demB.has(r.b))) un.push({h:hist(r.f.nome),nome:r.f.nome,d,liq:r.f.cents}); });
+  mf.rows.forEach(r=>{ const d=descMap.get(r.f.cad); if(d&&!noGrpP.has(r)&&!(r.b&&!demB.has(r.b))) un.push({h:hist(r.f.nome),nome:r.f.nome,d,liq:r.f.cents}); });
   (folha.desc||[]).filter(d=>!gozoCads.has(d.cad)).forEach(d=>un.push({h:hist(d.nome),nome:d.nome,d,liq:0}));
   const blkF2=un.sort((x,y)=>alfa(x.h,y.h)).map(u=>folhaLine(u.nome,u.d,u.liq));
   const blkF3=[...mf.orfaos,...demB].sort(byDate).map(bankLine);
-  planilha.ferias=blocos([blkF1,blkF2,blkF3]);
+  planilha.ferias=blocos([blkFP,blkF1,blkF2,blkF3]);
   $('prev-ferias').value=planilha.ferias;
 
   /* rescisões */
@@ -804,7 +836,9 @@ function render(folha,bank,thr,win,mf,mr,hasPrev,bankPrevN){
   $('prev-resc').value=planilha.resc;
 
   /* banco sem par */
-  const orf=[...mf.orfaos.map(b=>({...b,t:'Férias'})),...mr.orfaos.map(b=>({...b,t:'Rescisão'}))].sort((a,b)=>a.ms-b.ms);
+  const proxMs = fimMs!==null ? fimMs-win*86400000 : null;
+  const adto = b => proxMs!==null && b.ms>=proxMs;
+  const orf=[...mf.orfaos.map(b=>({...b,t:adto(b)?'Férias · adto mês seguinte?':'Férias',adto:adto(b)})),...mr.orfaos.map(b=>({...b,t:'Rescisão'}))].sort((a,b)=>a.ms-b.ms);
   const hO=[{t:'Tipo'},{t:'Data banco'},{t:'Valor',num:1},{t:'Conta / lanç.'},{t:'Descrição'}];
   const rowsO=orf.map(b=>[b.t,fmtDateWd(b.ms),fmtBRL(b.cents),`${b.banco||''} · lanç. ${b.lanc}`,b.nome||b.texto.replace(/^Valor ref\.\s*/i,'').replace(/\[[^\]]*\]\s*/,'')]);
   const htmlO=orf.map(b=>`<tr><td>${chip('mute',b.t)}</td><td class="mono">${fmtDateWd(b.ms)}</td><td class="num mono">${fmtBRL(b.cents)}</td><td>${esc((b.banco||'')+' · lanç. '+b.lanc)}</td><td class="wrap">${esc(b.nome||b.texto.replace(/^Valor ref\.\s*/i,'').replace(/\[[^\]]*\]\s*/,''))}</td></tr>`);
@@ -812,16 +846,24 @@ function render(folha,bank,thr,win,mf,mr,hasPrev,bankPrevN){
 
   $('cFerias').textContent=rowsF.length; $('cResc').textContent=mr.rows.length; $('cOrf').textContent=orf.length;
   const totalF=mf.rows.reduce((a,r)=>a+r.f.cents,0);
+  const credBank=bank.filter(b=>b.liq&&(iniMs===null||b.ms>=iniMs)&&(fimMs===null||b.ms<=fimMs));
+  const cCred=credBank.length, credLiq=credBank.reduce((a,b)=>a+b.cents,0);
+  const descTot=(folha.desc||[]).reduce((a,d)=>a+d.cents,0), difDesc=descTot-credLiq;
+  const nAdto=orf.filter(b=>b.adto).length, vAdto=orf.filter(b=>b.adto).reduce((a,b)=>a+b.cents,0);
   const tot = (n,l)=>`<div class="summary-tile"><div class="n">${n}</div><div class="l">${l}</div></div>`;
   $('stats').innerHTML =
     tot(mf.rows.length,`funcionários em gozo de férias (R$ ${fmtBRL(totalF)})`) +
     tot(cOk,'férias pagas no dia') + tot(cAnt,'férias antecipadas') + tot(cAtr,'férias atrasadas') +
     tot(cRev,`férias para revisar (> ${thr} dias)`) + tot(cSem+cAnterior,'férias sem lançamento') + tot((folha.desc||[]).length,`descontos de adto férias na folha (${cSoDesc} sem resumo de gozo)`) +
     tot(`${rOk}/${mr.rows.length}`,'rescisões conferidas') + tot(orf.length,'lançamentos do banco sem par') +
+    (cCred?tot(difDesc===0?'Confere':`R$ ${fmtBRL(Math.abs(difDesc))}`,`conta 1653: desc. adto férias da folha (R$ ${fmtBRL(descTot)}) × crédito "Líquido de Férias" no razão (R$ ${fmtBRL(credLiq)})`+(difDesc===0?'':difDesc>0?' · falta crédito no razão':' · razão maior que a folha')):'') +
+    (cFalta?`<div class="summary-tile warn"><div class="n">${cFalta}</div><div class="l">pagamento(s) que o lote do banco não cobre (ver "Situação")</div></div>`:'') +
+    (nAdto?tot(nAdto,`adiantamentos do mês seguinte no banco, provável (R$ ${fmtBRL(vAdto)})`):'') +
     (hasPrev?tot(cPrev,`férias pagas no mês anterior, só conferência (R$ ${fmtBRL(vPrev)})`)+tot(rPrev,'rescisões pagas no mês anterior, só conferência'):'');
   $('resSub').textContent = (per?`Competência ${per.ini} a ${per.fim}. `:'')+
     (cAnterior?`${cAnterior} funcionário(s) com pagamento na folha em mês anterior ao período não aparecem nos CSVs carregados; suba o CSV do mês anterior para vincular. `:'')+
-    (cPrev?`${cPrev} férias e ${rPrev} rescisão(ões) vinculadas ao mês anterior (já lançadas, fora da colagem). `:'')+
+    (cFalta?`${cFalta} funcionário(s) com pagamento na folha em data coberta por um lote do banco que não inclui o valor deles — confira o extrato (pagamento feito e não lançado, ou não pago). `:'')+
+    (cPrev?`${cPrev} férias e ${rPrev} rescisão(ões) vinculadas ao mês anterior. `+(grpP.size?`Férias: ${noGrpP.size} funcionário(s) agrupados na colagem com a linha do banco do mês anterior (${grpP.size} lançamento(s)) — se essa linha já está na planilha do mês anterior, apague a repetida. `:'(já lançadas, fora da colagem.) '):'')+
     `${bank.length} lançamentos lidos dos CSVs`+(bankPrevN?` (mais ${bankPrevN} do mês anterior).`:'.');
 }
 
@@ -864,7 +906,7 @@ async function run(){
     if(csvFiles.length&&!bank.length&&!bankPrev.length) avisos.push('⚠ ATENÇÃO: os CSVs principais não trouxeram nenhum lançamento válido.');
     else if(csvFiles.length&&!bank.length&&bankPrev.length) avisos.push('⚠ ATENÇÃO: todos os lançamentos dos CSVs principais têm data anterior ao início da folha ('+(folha.periodo?folha.periodo.ini:'?')+'). Subiu o CSV do mês errado? Eles só serão usados como conferência do mês anterior.');
     else if(csvFiles.length&&bank.length&&!bank.some(b=>b.tipo!=='outro')&&!bankPrev.some(b=>b.tipo!=='outro')) avisos.push('⚠ ATENÇÃO: nenhum lançamento dos CSVs é de férias ou rescisão — este é o Movimentos da conta certa (pagamento de férias/rescisão)?');
-    const outros=bank.filter(b=>b.tipo==='outro').length;
+    const outros=bank.filter(b=>b.tipo==='outro'&&!b.liq).length;
     if(outros) avisos.push(`${outros} lançamento(s) dos CSVs não são de férias nem de rescisão e foram ignorados.`);
     if(ignoradas) avisos.push(`${ignoradas} linha(s) dos CSVs sem data/valor válidos foram ignoradas.`);
     showNotice(avisos.join('<br>'));

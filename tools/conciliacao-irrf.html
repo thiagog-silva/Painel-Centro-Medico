@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Conciliação de IRRF s/ salário — VERSÃO: 1.7.0 — finalizado em 08/10/2026 (1.0.0: razão da conta 2405 × guias DARF 0561 → linhas de copiar e colar no formato da planilha manual, bloco verde por DARF, FIFO. 1.1.0: um só campo de anexos com reconhecimento do tipo de arquivo; leitura do relatório de IRRF e da folha (eventos 304/306/308/311); conciliação por competência folha × razão × relatório × guia × Transferência de Saldo; rastreio por colaborador; guia DARF só entra com valor que coincide com relatório ou razão; folha ainda não lançada vira provisão fora do razão automaticamente). 1.1.1: leitura do Comprovante de Arrecadação da Receita (data de arrecadação, principal/multa/juros do 0561, agrupado por Número do Documento; guias com multa/juros ficam ignoradas). 1.2.0: copiar e colar sem cor (Data · Histórico · Valor) e só com blocos validados; guia sem a provisão da competência nos arquivos vai para "Não validado" com o motivo. 1.3.0: guia DARF deixa de ser usada; o recolhimento passa a ser o total do relatório de IRRF (data = vencimento) conciliado com a folha, e o razão é só conferência. 1.4.0: blocos separados por tipo de IRRF (salários normal, férias, rescisão, 13º); o retido sem provisão vira "PROVISÃO FUTURA (a provisionar)" e a provisão da folha ainda não retida fica em "Provisão em aberto". 1.5.0: pagamento unificado (uma linha DARF IRRF por relatório) com provisões separadas por tipo e FIFO entre competências; arquivo de saldo em aberto (.json) para continuar mês a mês depois da carga do ano. 1.6.0: conciliação do ano validada com relatórios, folhas e razão reais (Dez/2025–Set/2026): provisões do razão em FIFO contra o total do relatório (pagamento único), sobra = provisão futura; arquivo de saldo em aberto v2. 1.7.0: linha "SALDO EM ABERTO" no fim do copiar e colar (provisão já lançada e ainda não quitada); sem arquivo de saldo em aberto nem implantação no razão o bloco não é gerado (evita FIFO errado). Base oficial estável: alterar somente o que for solicitado. -->
+<!-- Conciliação de IRRF s/ salário — VERSÃO: 1.8.0 — finalizado em 17/12/2026 (1.8.0: razão 140 que inclui o IRRF s/ 13º da folha (evento 306, ex.: rescisão com 13º) passa a bater com a folha 304+306+308, em vez de bloquear o bloco; 1.0.0: razão da conta 2405 × guias DARF 0561 → linhas de copiar e colar no formato da planilha manual, bloco verde por DARF, FIFO. 1.1.0: um só campo de anexos com reconhecimento do tipo de arquivo; leitura do relatório de IRRF e da folha (eventos 304/306/308/311); conciliação por competência folha × razão × relatório × guia × Transferência de Saldo; rastreio por colaborador; guia DARF só entra com valor que coincide com relatório ou razão; folha ainda não lançada vira provisão fora do razão automaticamente). 1.1.1: leitura do Comprovante de Arrecadação da Receita (data de arrecadação, principal/multa/juros do 0561, agrupado por Número do Documento; guias com multa/juros ficam ignoradas). 1.2.0: copiar e colar sem cor (Data · Histórico · Valor) e só com blocos validados; guia sem a provisão da competência nos arquivos vai para "Não validado" com o motivo. 1.3.0: guia DARF deixa de ser usada; o recolhimento passa a ser o total do relatório de IRRF (data = vencimento) conciliado com a folha, e o razão é só conferência. 1.4.0: blocos separados por tipo de IRRF (salários normal, férias, rescisão, 13º); o retido sem provisão vira "PROVISÃO FUTURA (a provisionar)" e a provisão da folha ainda não retida fica em "Provisão em aberto". 1.5.0: pagamento unificado (uma linha DARF IRRF por relatório) com provisões separadas por tipo e FIFO entre competências; arquivo de saldo em aberto (.json) para continuar mês a mês depois da carga do ano. 1.6.0: conciliação do ano validada com relatórios, folhas e razão reais (Dez/2025–Set/2026): provisões do razão em FIFO contra o total do relatório (pagamento único), sobra = provisão futura; arquivo de saldo em aberto v2. 1.7.0: linha "SALDO EM ABERTO" no fim do copiar e colar (provisão já lançada e ainda não quitada); sem arquivo de saldo em aberto nem implantação no razão o bloco não é gerado (evita FIFO errado). Base oficial estável: alterar somente o que for solicitado. -->
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -150,7 +150,7 @@ details pre{ white-space:pre-wrap; background:var(--surface-alt); border:1px sol
     <div class="tabs" id="tabs"></div>
     <div id="panels"></div>
   </section>
-  <div class="ver">Conciliação de IRRF s/ salário · v1.7.0 · Contabilidade Integrada</div>
+  <div class="ver">Conciliação de IRRF s/ salário · v1.8.0 · Contabilidade Integrada</div>
 </div>
 <div class="toast-host" id="toasts"></div>
 
@@ -485,7 +485,7 @@ function folhaPorComp(folhas) {
     if (!f.comp) return;
     const v = m.get(f.comp) || { e304: 0, e306: 0, e308: 0, e311: 0, v140: 0, v139: 0, nomes: [] };
     ['304', '306', '308', '311'].forEach(e => { v['e' + e] = r2(v['e' + e] + (f.soma[e] || 0)); });
-    v.v140 = r2(v.e304 + v.e308); v.v139 = v.e311; v.nomes.push(f.nome);
+    v.v140 = r2(v.e304 + v.e308); v.v140b = r2(v.v140 + v.e306); v.v139 = v.e311; v.nomes.push(f.nome);
     m.set(f.comp, v);
   });
   return m;
@@ -522,7 +522,11 @@ function montaConc(lines, folhaMes, rels, G, pagLines, avisos) {
       r140: p ? p.r140 : null, r139: p ? p.r139 : null, prov: p ? r2(p.r140 + p.r139) : null,
       difFolha: null, org: r ? r.porOrigem : null, relTotal: r ? r.total : null, venc: r ? r.venc : null,
       guia: null, guiaData: null, guiaNome: '', difRelGuia: null, transf: null, transfData: null, difGuiaTransf: null, provMenosRel: null, dif139: null, notas: [] };
-    if (f && p) row.difFolha = r2(f.v140 + f.v139 - row.prov);
+    if (f && p) {
+      const com306 = f.e306 > 0.004 && Math.abs(f.v140 - p.r140) > 0.005 && Math.abs(f.v140b - p.r140) <= 0.005;
+      row.difFolha = r2((com306 ? f.v140b : f.v140) + f.v139 - row.prov);
+      if (com306) row.notas.push('Razão 140 inclui o IRRF s/ 13º (evento 306) de ' + fmtBR(f.e306) + ': folha 304+306+308 confere com o razão.');
+    }
     if (r) {
       row.dif139 = p ? r2(p.r139 - (r.porOrigem['07'] || 0)) : null;
       const gi = G.findIndex((g, i) => !usedG.has(i) && Math.abs(g.total - r.total) < 0.005);
@@ -623,7 +627,7 @@ function blocosPorTipo(lines, folhas, rels, estado) {
     if (!temFonte) motivos.push('Nenhuma provisão de ' + comp + ' nos arquivos: anexe a Folha_' + comp.replace('/', '.') + '.PDF (ou o razão da conta 2405 com a provisão de ' + comp + ').');
     else if (f) {
       const r140 = razComp('IRRF SALÁRIOS (140)', comp), r139 = razComp('IRRF FÉRIAS (139)', comp);
-      if ((r140 > 0.004 || r139 > 0.004) && (Math.abs(f.v140 - r140) > 0.005 || Math.abs(f.v139 - r139) > 0.005)) motivos.push('Folha × razão não batem em ' + comp + ': folha 304+308 ' + fmtBR(f.v140) + ' / 311 ' + fmtBR(f.v139) + ' × razão 140 ' + fmtBR(r140) + ' / 139 ' + fmtBR(r139) + '. Resolva a diferença antes de copiar.');
+      if ((r140 > 0.004 || r139 > 0.004) && ((Math.abs(f.v140 - r140) > 0.005 && Math.abs((f.v140b == null ? f.v140 : f.v140b) - r140) > 0.005) || Math.abs(f.v139 - r139) > 0.005)) motivos.push('Folha × razão não batem em ' + comp + ': folha 304+308 ' + fmtBR(f.v140) + ' / 311 ' + fmtBR(f.v139) + ' × razão 140 ' + fmtBR(r140) + ' / 139 ' + fmtBR(r139) + '. Resolva a diferença antes de copiar.');
     }
     if (motivos.length) { pendentes.push({ data: v.venc, valor: v.total, ref: 'Relatório ' + comp, status: 'NÃO VALIDADO', motivos }); return; }
     const pg = pags.find(p => !p.used && Math.abs(p.l.deb - v.total) < 0.005);
@@ -768,7 +772,7 @@ function conciliarIRRF(lines, guias, opts) {
       else {
         const r140 = r2(lines.filter(l => l.cat === 'IRRF SALÁRIOS (140)' && compOf(l.data) === comp2).reduce((a, l) => a + l.cred, 0));
         const r139 = r2(lines.filter(l => l.cat === 'IRRF FÉRIAS (139)' && compOf(l.data) === comp2).reduce((a, l) => a + l.cred, 0));
-        if ((r140 > 0.004 || r139 > 0.004) && (Math.abs(f2.v140 - r140) > 0.005 || Math.abs(f2.v139 - r139) > 0.005)) motivos.push('Folha × razão não batem em ' + comp2 + ': folha 304+308 ' + fmtBR(f2.v140) + ' / 311 ' + fmtBR(f2.v139) + ' × razão 140 ' + fmtBR(r140) + ' / 139 ' + fmtBR(r139) + '. Resolva a diferença antes de copiar.');
+        if ((r140 > 0.004 || r139 > 0.004) && ((Math.abs(f2.v140 - r140) > 0.005 && Math.abs((f2.v140b == null ? f2.v140 : f2.v140b) - r140) > 0.005) || Math.abs(f2.v139 - r139) > 0.005)) motivos.push('Folha × razão não batem em ' + comp2 + ': folha 304+308 ' + fmtBR(f2.v140) + ' / 311 ' + fmtBR(f2.v139) + ' × razão 140 ' + fmtBR(r140) + ' / 139 ' + fmtBR(r139) + '. Resolva a diferença antes de copiar.');
       }
     }
     d.valida = !motivos.length; d.motivos = motivos;

@@ -1,0 +1,48 @@
+{
+ "gerado": "2026-12-17T16:39:59.718Z",
+ "versao": 2,
+ "tipo": "IRRF_saldo_aberto",
+ "ate": "10/2026",
+ "dataCorte": 1767830400000,
+ "comps": [
+  "11/2025",
+  "12/2025",
+  "01/2026",
+  "02/2026",
+  "03/2026",
+  "04/2026",
+  "05/2026",
+  "06/2026",
+  "07/2026",
+  "08/2026",
+  "09/2026",
+  "10/2026",
+  "11/2026"
+ ],
+ "abertos": [
+  {
+   "kind": "140",
+   "comp": "10/2026",
+   "data": 1793404800000,
+   "valor": 975.51,
+   "label": "IRRF SALARIOS A RECOLHER",
+   "extra": false
+  },
+  {
+   "kind": "140",
+   "comp": "11/2026",
+   "data": 1795996800000,
+   "valor": 14186.65,
+   "label": "IRRF SALARIOS A RECOLHER",
+   "extra": false
+  },
+  {
+   "kind": "139",
+   "comp": "11/2026",
+   "data": 1795996800000,
+   "valor": 75.59,
+   "label": "IRRF FERIAS",
+   "extra": false
+  }
+ ]
+}

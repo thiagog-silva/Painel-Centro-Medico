@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-<!-- Resumo de Estoque — VERSÃO: 1.1.0 — finalizada em 01/10/2026 (base oficial e estável) -->
+<!-- Resumo de Estoque — VERSÃO: 1.2.0 — finalizada em 16/12/2026 (v1.1.0 + estoque do laboratório: importação do Excel e campo manual) -->
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -386,6 +386,48 @@ pre.txt-preview {
     </div>
   </section>
 
+  <section class="card" id="cardLab">
+    <div class="card-head">
+      <div>
+        <h2>1.1 Estoque do laboratório (conta 1862) <span class="chip-s" style="vertical-align:middle">opcional</span></h2>
+        <div class="sub" id="labSub">Use quando o PDF vier sem o Grupo 14 (relatório "exceto laboratório"): importe o Excel do laboratório ou digite o valor</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="dropzone" id="labDropzone">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1e3062" stroke-width="1.6"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        <div class="main-txt">Arraste o Excel do laboratório aqui, ou clique pra escolher o arquivo</div>
+        <div class="sub-txt">.xlsx com uma aba por mês (ex.: 11-2026) — nada sai deste navegador</div>
+        <input type="file" id="labInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      </div>
+      <div class="filename-chip" id="labChip"><span>🧪</span><span id="labChipTxt"></span></div>
+      <div class="status-row"><span id="labStatus"></span></div>
+      <div id="labXlsxBox" style="display:none">
+        <div class="cfg-row">
+          <div class="cfg-field"><label for="labSheet">Aba (mês)</label><select class="cfg-input" id="labSheet"></select></div>
+          <div class="cfg-field"><label for="labBasis">Base do valor</label>
+            <select class="cfg-input" id="labBasis">
+              <option value="valor">Coluna Valor da planilha</option>
+              <option value="qtdcusto">Quantidade × Custo</option>
+              <option value="dispcusto">Disponível × Custo (regra do PDF)</option>
+            </select>
+            <div class="hint-s">Padrão: coluna Valor (= Quantidade × Custo), a mesma regra usada nos lotes de jan a out/26.</div>
+          </div>
+        </div>
+        <div class="scroll-x" style="margin-top:14px"><div id="labCalc"></div></div>
+      </div>
+      <div class="cfg-row">
+        <div class="cfg-field">
+          <label for="labValor">Valor do estoque do laboratório (R$)</label>
+          <input class="cfg-input mono" id="labValor" inputmode="decimal" autocomplete="off" placeholder="vazio = vale o que está no PDF">
+          <div class="hint-s">Preenchido pela importação, mas você pode digitar ou corrigir à mão. Entra na conta 1862 (resumo, linha pronta pra colar e lançamento).</div>
+        </div>
+      </div>
+      <div class="btn-row"><button class="copy-btn" id="labClear" type="button">Limpar valor do laboratório</button></div>
+      <div class="pending-item info" id="labNote" style="margin-top:14px"><span class="dot"></span><span class="txt" id="labNoteTxt"></span></div>
+    </div>
+  </section>
+
   <section class="card">
     <div class="card-head">
       <div>
@@ -548,7 +590,7 @@ pre.txt-preview {
 </main>
 
 <footer class="hint">
-  Os valores desta página são recalculados como Disponível × Custo (o PDF do Tasy traz Quantidade × Custo, que difere quando há reserva/movimento). As contas contábeis vinculadas vêm do Plano de Contas, dentro de 1.1.3.01 — Estoques. Mapeamento fixo nesta versão: Medicamentos (Grupo 1), Materiais Hospitalares (4), Material de EPI (22), Material De Escritorio (3), Material de Informática (26), Material de Higienização e Limpeza (5), Materiais de Manutenção (6), Materiais de Laboratório (14), Material de Engenharia Clinica (35), Nutrição e Dietética SND (7), Opme (13), Materiais Instrumentais Centro Cirúrgico (25). "Material de Manutenção de Equipamentos Gerais e de Apoio" e "Materiais Descartáveis" não têm grupo correspondente até hoje — aparecem zerados no resumo, não como pendência.
+  Os valores desta página são recalculados como Disponível × Custo (o PDF do Tasy traz Quantidade × Custo, que difere quando há reserva/movimento). Exceção: o estoque do laboratório (conta 1862), quando informado na seção 1.1, usa o valor do Excel do laboratório (coluna Valor) ou o digitado, e substitui o Grupo 14 do PDF. As contas contábeis vinculadas vêm do Plano de Contas, dentro de 1.1.3.01 — Estoques. Mapeamento fixo nesta versão: Medicamentos (Grupo 1), Materiais Hospitalares (4), Material de EPI (22), Material De Escritorio (3), Material de Informática (26), Material de Higienização e Limpeza (5), Materiais de Manutenção (6), Materiais de Laboratório (14), Material de Engenharia Clinica (35), Nutrição e Dietética SND (7), Opme (13), Materiais Instrumentais Centro Cirúrgico (25). "Material de Manutenção de Equipamentos Gerais e de Apoio" e "Materiais Descartáveis" não têm grupo correspondente até hoje — aparecem zerados no resumo, não como pendência.
 </footer>
 
 <script>
@@ -1353,6 +1395,220 @@ async function handleFile(file) {
   }
 })();
 
+</script>
+<script id="mod-lab">
+/* ===== Módulo Estoque do Laboratório (conta 1862) =====
+   VERSÃO: 1.2.0 — acrescenta a importação do Excel do laboratório e o campo manual.
+   Não altera a leitura do PDF nem os cálculos: só troca o valor do Grupo 14 no resultado antes do resumo/lançamento. */
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  if (!$('cardLab') || typeof window.renderAll !== 'function') { console.warn('[Laboratório] módulo não iniciou'); return; }
+
+  const st = { base: null, applying: false, value: null, source: '', xlsx: null, parsed: null };
+  const brl = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const norm = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+
+  // "91.431,13" | "91431,13" | "91431.13" | 91431.13  ->  número (ou null se vazio, NaN se inválido)
+  function parseBR(v) {
+    if (v == null) return null;
+    if (typeof v === 'number') return v;
+    let s = String(v).replace(/R\$|\s/g, '');
+    if (!s) return null;
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN;
+  }
+
+  // ---------- leitor mínimo de .xlsx (zip + XML), sem bibliotecas ----------
+  async function inflateRaw(u8) {
+    if (typeof DecompressionStream === 'undefined') throw new Error('Este navegador não consegue abrir .xlsx aqui. Use o Chrome ou o Edge atualizado, ou digite o valor.');
+    const stream = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  function readZip(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf), dec = new TextDecoder('utf-8');
+    let e = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) { if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; } }
+    if (e < 0) throw new Error('O arquivo não é um .xlsx válido.');
+    const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const files = {};
+    for (let i = 0; i < n; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+      const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+      files[dec.decode(u8.subarray(p + 46, p + 46 + nl))] = { method, csize, lho };
+      p += 46 + nl + xl + cl;
+    }
+    return {
+      async text(name) {
+        const f = files[name]; if (!f) return null;
+        const ln = dv.getUint16(f.lho + 26, true), lx = dv.getUint16(f.lho + 28, true), start = f.lho + 30 + ln + lx;
+        const data = u8.subarray(start, start + f.csize);
+        const raw = f.method === 0 ? data : (f.method === 8 ? await inflateRaw(data) : (() => { throw new Error('Compressão do .xlsx não suportada.'); })());
+        return dec.decode(raw);
+      }
+    };
+  }
+  const xml = (t) => new DOMParser().parseFromString(t, 'application/xml');
+  const colIdx = (ref) => { const m = /^([A-Z]+)/.exec(ref || ''); let n = 0; if (m) for (const ch of m[1]) n = n * 26 + (ch.charCodeAt(0) - 64); return n - 1; };
+  async function readXlsx(buf) {
+    const z = readZip(buf);
+    const wbT = await z.text('xl/workbook.xml'); if (!wbT) throw new Error('O arquivo não parece uma pasta de trabalho do Excel (.xlsx).');
+    const relsT = await z.text('xl/_rels/workbook.xml.rels');
+    const rels = {}; if (relsT) Array.from(xml(relsT).getElementsByTagName('Relationship')).forEach((r) => { rels[r.getAttribute('Id')] = r.getAttribute('Target'); });
+    const ssT = await z.text('xl/sharedStrings.xml'); const shared = [];
+    if (ssT) Array.from(xml(ssT).getElementsByTagName('si')).forEach((si) => shared.push(Array.from(si.getElementsByTagName('t')).map((t) => t.textContent).join('')));
+    const sheets = [];
+    for (const sh of Array.from(xml(wbT).getElementsByTagName('sheet'))) {
+      const rid = sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || sh.getAttribute('r:id');
+      let target = rels[rid] || ''; target = target.replace(/^\//, ''); if (!/^xl\//.test(target)) target = 'xl/' + target;
+      const t = await z.text(target); if (!t) continue;
+      const rows = [];
+      Array.from(xml(t).getElementsByTagName('row')).forEach((row, ri) => {
+        const r = (parseInt(row.getAttribute('r'), 10) || (ri + 1)) - 1; const arr = rows[r] = [];
+        Array.from(row.getElementsByTagName('c')).forEach((c, ci) => {
+          const idx = c.getAttribute('r') ? colIdx(c.getAttribute('r')) : ci, ty = c.getAttribute('t');
+          const vEl = c.getElementsByTagName('v')[0]; let val = null;
+          if (ty === 'inlineStr') val = Array.from(c.getElementsByTagName('t')).map((x) => x.textContent).join('');
+          else if (vEl) { const raw = vEl.textContent; val = ty === 's' ? (shared[parseInt(raw, 10)] || '') : (ty === 'str' || ty === 'e' || ty === 'b') ? raw : (raw === '' ? null : parseFloat(raw)); }
+          arr[idx] = val;
+        });
+      });
+      sheets.push({ name: sh.getAttribute('name'), rows });
+    }
+    if (!sheets.length) throw new Error('Nenhuma aba encontrada no arquivo.');
+    return sheets;
+  }
+
+  // ---------- leitura de uma aba do laboratório ----------
+  function analyseSheet(rows) {
+    let h = -1;
+    for (let r = 0; r < Math.min(rows.length, 15); r++) { const ns = (rows[r] || []).map(norm); if (ns.includes('codigo') && ns.includes('material')) { h = r; break; } }
+    if (h < 0) return { erro: 'não achei o cabeçalho (Código / Material) nesta aba' };
+    const col = {}; rows[h].forEach((v, i) => { const k = norm(v); if (k) col[k] = i; });
+    if (col.quantidade == null || col.custo == null) return { erro: 'a aba precisa das colunas Quantidade e Custo' };
+    const num = (x) => { if (x == null || x === '') return null; const n = typeof x === 'number' ? x : parseBR(x); return (n == null || isNaN(n)) ? null : n; };
+    const S = { itens: 0, valor: 0, qtdcusto: 0, dispcusto: 0, comValor: 0, totalPlanilha: null, temColValor: col.valor != null, temDisp: col.disponivel != null };
+    for (let r = h + 1; r < rows.length; r++) {
+      const row = rows[r]; if (!row) continue;
+      const cod = row[col.codigo], q = num(row[col.quantidade]), cu = num(row[col.custo]);
+      const d = col.disponivel != null ? num(row[col.disponivel]) : null, v = col.valor != null ? num(row[col.valor]) : null;
+      if (cod == null || String(cod).trim() === '') { if (v != null && q == null) S.totalPlanilha = v; continue; }
+      S.itens++;
+      if (v != null) { S.valor += v; S.comValor++; }
+      if (q != null && cu != null) S.qtdcusto += q * cu;
+      if (d != null && cu != null) S.dispcusto += d * cu;
+    }
+    S.valor = round2(S.valor); S.qtdcusto = round2(S.qtdcusto); S.dispcusto = round2(S.dispcusto);
+    S.autoBasis = (S.temColValor && S.itens && S.comValor >= S.itens * 0.5) ? 'valor' : 'qtdcusto';
+    return S;
+  }
+
+  // ---------- aplicar o valor ao resumo ----------
+  function makeResult(base) {
+    const totals = {}; Object.keys(base.totals).forEach((k) => { totals[k] = Object.assign({}, base.totals[k]); });
+    const prev = totals['14'] ? totals['14'].valor : 0;
+    if (totals['14']) totals['14'].valor = st.value;
+    return Object.assign({}, base, { totals, grandTotal: base.grandTotal + (st.value - prev) });
+  }
+  function reapply() {
+    if (!st.base) return;
+    st.applying = true;
+    try { window.renderAll(st.value != null ? makeResult(st.base) : st.base); } finally { st.applying = false; }
+  }
+  function decorate() {
+    if (st.value == null) return;
+    try {
+      Array.from(document.querySelectorAll('#summaryBody tbody tr')).forEach((tr) => {
+        const c = tr.querySelector('.conta-code');
+        if (c && c.textContent.trim() === '1862' && !tr.querySelector('.lab-chip')) tr.firstElementChild.insertAdjacentHTML('beforeend', ' <span class="chip-s ok lab-chip">' + (st.source === 'excel' ? 'Excel do laboratório' : 'digitado') + '</span>');
+      });
+      const sub = $('summarySub'); if (sub) sub.textContent += ' · laboratório (conta 1862) vindo de ' + (st.source === 'excel' ? 'Excel' : 'digitação') + ': R$ ' + brl(st.value);
+    } catch (e) { /* visual apenas */ }
+  }
+  function note() {
+    const pdf14 = st.base && st.base.totals['14'] ? st.base.totals['14'].valor : null; let t, cls = 'info';
+    const bad = $('labValor').value.trim() && st.value == null;
+    if (bad) { t = 'Valor inválido — digite no formato 91.431,13. Enquanto isso, vale o que está no PDF.'; cls = 'err'; }
+    else if (st.value == null) t = st.base ? 'Sem valor do laboratório: vale o Grupo 14 do PDF (R$ ' + brl(pdf14 || 0) + ').' + ((pdf14 || 0) === 0 ? ' Se o PDF é "exceto laboratório", a conta 1862 ficará zerada.' : '') : 'Sem valor do laboratório. Carregue o PDF; se ele vier sem o Grupo 14, importe o Excel ou digite o valor aqui.';
+    else if (!st.base) t = 'R$ ' + brl(st.value) + ' será aplicado à conta 1862 assim que o PDF for carregado.';
+    else { t = 'Aplicado: conta 1862 = R$ ' + brl(st.value) + ' (' + (st.source === 'excel' ? 'Excel' : 'digitado') + ').'; if ((pdf14 || 0) > 0) { t += ' O PDF trazia R$ ' + brl(pdf14) + ' no Grupo 14 e foi SUBSTITUÍDO (não somado).'; cls = 'warn'; } }
+    const box = $('labNote'); box.className = 'pending-item ' + cls; $('labNoteTxt').textContent = t;
+    $('labSub').textContent = st.value != null ? 'Valor informado: R$ ' + brl(st.value) : 'Use quando o PDF vier sem o Grupo 14 (relatório "exceto laboratório"): importe o Excel do laboratório ou digite o valor';
+  }
+  function setValue(v, source) {
+    st.value = (v == null || isNaN(v)) ? null : round2(v); st.source = st.value == null ? '' : source;
+    reapply(); note();
+  }
+
+  // ---------- Excel: UI ----------
+  function setStatus(msg, err) { const s = $('labStatus'); s.textContent = msg || ''; s.style.color = err ? '#ff8f8f' : ''; }
+  function renderCalc() {
+    const S = st.parsed, sel = $('labBasis').value; if (!S || S.erro) { $('labCalc').innerHTML = ''; return; }
+    const line = (k, label, v, extra) => '<tr><td>' + label + (k === sel ? ' <span class="chip-s ok">em uso</span>' : '') + '</td><td class="num-r">' + (v == null ? '—' : brl(v)) + '</td><td>' + (extra || '') + '</td></tr>';
+    $('labCalc').innerHTML = '<table class="tbl-wide"><thead><tr><th>Forma de cálculo — ' + S.itens + ' itens</th><th class="num-r">R$</th><th>Obs.</th></tr></thead><tbody>'
+      + line('valor', 'Coluna Valor da planilha', S.temColValor && S.comValor ? S.valor : null, S.temColValor ? (S.comValor < S.itens ? S.comValor + ' de ' + S.itens + ' itens com valor' : '') : 'a aba não tem coluna Valor')
+      + line('qtdcusto', 'Quantidade × Custo', S.qtdcusto, '')
+      + line('dispcusto', 'Disponível × Custo', S.temDisp ? S.dispcusto : null, S.temDisp ? 'regra usada para os demais grupos do PDF' : 'a aba não tem coluna Disponível')
+      + '<tr><td>Linha de total da própria planilha</td><td class="num-r">' + (S.totalPlanilha == null ? '—' : brl(S.totalPlanilha)) + '</td><td>' + (S.totalPlanilha == null ? 'a aba não traz linha de total' : (Math.abs(S.totalPlanilha - S.valor) < 1 ? 'confere com a coluna Valor' : 'difere da coluna Valor')) + '</td></tr>'
+      + '</tbody></table>';
+  }
+  function pickValue() {
+    const S = st.parsed; if (!S || S.erro) return;
+    const v = S[$('labBasis').value];
+    if ((v == null || (v === 0 && !S.itens)) ) { setStatus('Esta aba não tem dados para a base escolhida.', true); return; }
+    setStatus('Aba "' + $('labSheet').value + '": ' + S.itens + ' itens lidos.', false);
+    $('labValor').value = brl(v); setValue(v, 'excel'); renderCalc();
+  }
+  function applySheet() {
+    const sh = st.xlsx.find((s) => s.name === $('labSheet').value);
+    st.parsed = analyseSheet(sh.rows);
+    if (st.parsed.erro) { setStatus('Aba "' + sh.name + '": ' + st.parsed.erro + '.', true); $('labCalc').innerHTML = ''; return; }
+    $('labBasis').value = st.parsed.autoBasis; pickValue();
+  }
+  async function handleXlsx(file) {
+    $('labChipTxt').textContent = file.name; $('labChip').classList.add('on'); setStatus('Lendo o Excel…', false);
+    try {
+      st.xlsx = await readXlsx(await file.arrayBuffer());
+      const sel = $('labSheet'); sel.innerHTML = st.xlsx.map((s) => '<option value="' + esc(s.name) + '">' + esc(s.name) + '</option>').join('');
+      // aba do mês: usa a data do lançamento (se preenchida); senão, a última
+      let alvo = st.xlsx[st.xlsx.length - 1].name; const d = $('lancData') && $('lancData').value;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d || '')) { const nm = d.slice(5, 7) + '-' + d.slice(0, 4); if (st.xlsx.some((s) => s.name === nm)) alvo = nm; }
+      sel.value = alvo; $('labXlsxBox').style.display = 'block'; applySheet();
+    } catch (err) { console.error(err); setStatus(err && err.message ? err.message : 'Não consegui ler esse Excel.', true); }
+  }
+
+  // ---------- ligação com o resumo (mesmo padrão do módulo do Balancete) ----------
+  const origRender = window.renderAll;
+  window.renderAll = function (result) {
+    if (!st.applying) st.base = result;
+    const r = origRender.call(this, (!st.applying && st.value != null) ? makeResult(result) : result);
+    try { decorate(); note(); } catch (e) { console.error('[Laboratório]', e); }
+    return r;
+  };
+  if (typeof window.handleFile === 'function') {
+    const origHandle = window.handleFile;
+    window.handleFile = function () { st.base = null; try { note(); } catch (e) { /* segue */ } return origHandle.apply(this, arguments); };
+  }
+
+  // ---------- eventos ----------
+  const dz = $('labDropzone'), fi = $('labInput');
+  dz.addEventListener('click', () => fi.click());
+  dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('drag'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+  dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('drag'); if (e.dataTransfer.files.length) handleXlsx(e.dataTransfer.files[0]); });
+  fi.addEventListener('change', (e) => { if (e.target.files.length) handleXlsx(e.target.files[0]); fi.value = ''; });
+  $('labSheet').addEventListener('change', applySheet);
+  $('labBasis').addEventListener('change', pickValue);
+  $('labValor').addEventListener('input', (e) => { const n = parseBR(e.target.value); setValue(n, 'manual'); });
+  $('labValor').addEventListener('blur', (e) => { if (st.value != null) e.target.value = brl(st.value); });
+  $('labClear').addEventListener('click', () => {
+    $('labValor').value = ''; st.parsed = null; st.xlsx = null; $('labXlsxBox').style.display = 'none'; $('labChip').classList.remove('on'); setStatus('', false); setValue(null, '');
+  });
+  note();
+})();
 </script>
 </body>
 </html>
